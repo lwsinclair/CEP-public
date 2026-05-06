@@ -1,0 +1,35 @@
+Package: 'cptools'
+Type: Package
+Title: Counting process generator and associated tools in base R
+Version: 0.1.0
+Authors@R: c(person("Jeremy", "Smith", 
+    email = "jjeerreemmyy@gmail.com", 
+    role = c("aut", "cre"), 
+    comment=c(ORCID="0000-0002-3901-9687")))
+Description: This package currently holds a primary function, cpgen(), which 
+    builds a counting process structured data frame from input consisting of 
+    longitudinal event data. The input data should contain an id variable which
+    ties multiple observations together, with each observation consisting of an 
+    event name, a date or day number on which the event occurs, and the number 
+    of days the event persists (for example, a 6-day hospitalization or a 30-day
+    prescription fill). Optionally, start and end dates or day numbers can be 
+    included to serve as boundaries at the subject level.  The output dataframe 
+    returned by the function contains, for each id, one row for each window of 
+    time during which exposure remains static and binary 0/1 indicators for each
+    event type. This counting process structure can be used for summarizing or 
+    modeling the effect of coexposure on an outcome, e.g., in the setting of 
+    polypharmacy.
+License: GPL-3
+URL: https://github.com/Jeremy-Smith5/CEP-public/tree/main/R
+BugReports: https://github.com/issues
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+NeedsCompilation: no
+Suggests: 
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
+Depends: 
+    R (>= 3.5)
+LazyData: true

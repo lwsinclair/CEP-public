@@ -1,0 +1,250 @@
+---
+title: "cptools"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{cptools}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+```{r setup, eval = FALSE}
+library(cptools)
+```
+
+# Introduction: cpgen
+
+Given person/subject-level event data, this tool builds a data frame in counting process format, in particular, one in which each row represents a period of time during which exposure remains static.  Gain or loss of any exposure captured in the input data results in a new row in the output.  Each subject is followed between a subject-level start and end date (the 'observation period'), which may be either pre-specified or estimated from the event data.  Events occurring partially or entirely outside the observation period will be truncated.  
+
+Events in this context are most typically those with an inherent time component, e.g., a pharmacy medication 'fill' with an associated days' supply, an inpatient hospitalization, or a period of time exposed to an intervention.  However, other, 'artificial' event types may be useful: a 30-day window post hospital discharge, a 180-day 'look-back' period prior to another event, single-day incidents included for the purpose of counting events that occur in the setting of another exposure (e.g., the number of emergency department visits during the 30-day post-discharge period), etc.
+
+Although this tool can accept data containing only a single event type, its primary utility is in generating data from which the user can study complex longitudinal patterns involving multiple concomitant and/or serial exposures.
+
+# Usage:
+
+The input data frame(s) should be structured as follows (`tibble` input will be converted to `data.frame` before processing):
+
+## `cpevents` (one row per event):
+ 
+*   **`<ptid>`**: person / subject ID - name set by user; character or numeric / integer.
+  
+*   **`event`**: the name of the event - note that each unique event type will be be converted into names suitable as R variable names for the output. Event names beginning with 'outcome' occurring during the observation window and prior to `enddate` will cause the observation period for that person to be truncated to the earliest such event.
+    
+*   **`edate`**: date the event began - optionally, this can be a numeric, integer or POSIXct (datetime) field; useful if units are not days or if days are measured relative to the start of observation.
+    
+*   **`days`**: the number of days (or other units) for which the event persists - note that if `class(edate) == "POSIXct"`, `days` will be treated as seconds; (days = 86,400 will increment by one day). <italic>Fractional values will be rounded to the nearest whole number.</italic>
+    
+*   **`labval`**: (OPTIONAL) if included, this column holds a numeric or character value associated with the event, e.g., a lab value, score, or survey answer. This value will persist in the output data frame for the amount of time specified by 'days' or until replaced by another event of the same type containing a different value.  Any event associated with one or more non-NA `labval` values in the input will be treated as a 'lab' event and generate an additional column in the output named `<event name>.value`.  If all lab values in the input data are numeric, the output fields will be numeric; otherwise, `<event name>.value` fields will be character.  Note that input data can contain both lab and non-lab events.  If an event defined as a lab event contains an NA value, that value will be treated as valid and will overwrite earlier values in the same way that a non-missing value would; a message will be issued to the user if this situation occurs.
+    
+## `cpbounds`: (one row per person / subject) - this input data frame is OPTIONAL and contains the subject-level observation boundaries.  Optionally, the `startdate` and `enddate` fields here can instead be included in the `cpevents` data frame, or they can be excluded entirely, in which case they will be estimated from the `edate` and `days` values in `cpevents`.  There are two primary advantages of including this as a standalone data frame: 1) this method will be more space-efficient because `startdate` and `enddate` are not repeated for each row in `cpevents`; 2) subjects who appear in `cpbounds` but not `cpevents` will still be represented in the output data frame.  Note that the `startdate` and `enddate` fields, if included, must match the class of `edate` in `cpevents` - mismatches will cause the function to exit with an error message.  No distinction is made between numeric and integer values.  IMPORTANT: `startdate` is inclusive; `enddate` is exclusive.  See further instructions in the NOTES section below.
+   
+*   **`<ptid>`**: person / subject ID - name set by user; character or numeric / integer.
+  
+*   **`startdate`**: the start of observation; as with `edate` in `cpevents`, this field can be of any of the following classes: `Date`, `integer`, `numeric`, `POSIXct`.
+    
+*   **`enddate`**: the end of the observation period. IMPORTANT: do not artificially truncate subject observation period to the earliest 'outcome*'-type event - doing so will cause the function to disregard such events; instead, set `enddate` based on criteria independent of the outcome (if any), and use 'outcome*'-type events to handle outcomes.
+
+## `cpgen` parameters:
+*   **`cpevents`**: name of events data frame
+  
+*   **`cpbounds`**: (OPTIONAL) if included, name of bounds data frame
+  
+*   **`ptid`**: quoted name of person / subject ID variable.  DEFAULT: "ptid".
+
+*   **`overlapaction`**: action to take when there is overlap of 'supply' for a given event type - for instance, a situation in which a new 'bottle of pills' arrives before the previous supply of the same drug ran out.  This can be set globally or on an event type-specific level by means of a named vector (use 'default' to indicate 'all other event types'), e.g., c(drugA = "max", hospitalization = "max", default = "sum"). If NULL, this parameter defaults to "max" for all event types. For more details, see USAGE in this vignette. 
+  
+*   **`dupeventaction`**: action to take with `days` variable if multiple events of the same type appear for the same person on the same date (e.g., `max`, `sum`). DEFAULT: `max`.
+    
+*   **`keep_invalid`**: logical value that determines whether subjects with invalid start / end dates will be kept in output, e.g., `enddate <= startdate`. DEFAULT: `FALSE`.
+    
+*   **`cleanup`**: logical value indicating whether to convert event 'cabinet' values to binary 0/1 (off/on) in output data frame. See NOTES section below for more details.  DEFAULT: `TRUE`.
+    
+*   **`mkfactor`**: logical value indicating whether to convert 0/1 binary variables in output to factor variables, which may be required, e.g., for modeling procedures used downstream.  Note that if `mkfactor` is `TRUE`, `cleanup` will be forced to `TRUE`. DEFAULT: `FALSE`.
+
+### Basic use:
+
+The following shows a simple example with no special event types. 
+
+```{r}
+# load data for example #1
+data("bounds_1", package = "cptools")
+data("events_simple", package = "cptools")
+
+# show input events data
+knitr::kable(head(events_simple, 10), caption = "Ex. 1: simple event input")
+
+# show input bounds data
+knitr::kable(head(bounds_1), caption = "Ex. 1: person-level observation boundaries")
+```
+
+The data shown above are basic input for `cpgen` - two subjects with 9 total events and 3 unique event types. Note that person 101 has an event that begins on day 38, prior to the start of observation at day 50.  In the output below, this event is left- truncated, starting instead at day 50 and extending for the remainder of its original 30 day value (18 days).  
+
+```{r}
+# call cpgen()
+out <- cpgen(events_simple, bounds_1, ptid = "subjid")
+
+# display the output - example 1
+knitr::kable(head(out, 50), caption = "Ex. 1: output counting process data")
+```
+
+The above shows the function's output.  Events which were partially or entirely within the observation boundaries are represented as variables in the output, and subsequent events of the same type occurring before the end of the prior event extend that event's "on" period, that is, the window of time where the event takes the value `1`. The variables `winstart` (inclusive) and `winend` (exclusive) mark the boundaries of the window. The variable `len` (length) is the difference between those variables and is provided for convenience.
+
+Note that, within subject ID, by definition, no two consecutive rows have the same pattern of event values; changes from off->on and on->off for one or more events cause the function to generate a new row with an adjacent, non-overlapping time interval. 
+
+### Advanced use
+The following examples demonstrate some additional features of `cpgen()`.  
+
+**  *Lab values*: This option allows one or more event types to retain a dynamic value from the `cpevents` field, `labval`, which will persist in the data for the length of time specified by `days` or until replaced by another value from the same event type.  While initially intended to hold laboratory test results, this feature allows retention of any kind of transient character or numeric data that the user wants to associate with a specific event, e.g., a survey result, score, or drug dosage. Regarding the latter, note that an alternative method for retaining drug dose would be to create dose-specific event names, which would be preferable in situations wherein a patient may legitimately be on a regimen consisting of multiple strengths of the same medication concomitantly. For each unique event type with a non-`NA` value for `labval`, the function will generate an additional column in the output with the name `<event name>.value`. If an event type is designated as a lab-type event based on the presence of any non-NA `labval`, the value `NA` for a given instance of that event will be treated as an actual value and carried forward in the output data in the same manner as a non-NA value. As noted above, if all values for `labval` in the input data are numeric, the `<event name>.value` columns will also be numeric; otherwise, these columns will be character.
+
+**  *Outcomes*: Outcome-type events (literally, an event with a name starting with "outcome") allow the user to to retroactively truncate a subject's observation period to the first instance of any such event, as in a survival analysis, meaning that there is no need to evaluate such events in calculating the subject's `enddate`. Note that since outcomes stop the observation period immediately, they have no persistence, and the `days` value for such events will be forced to `1` by the function. Outcomes that occur prior to the start of observation will be ignored.  Those that occur on or after `enddate` will also be disregarded (as `enddate` is exclusive), with a warning displaying the total number of subjects with an outcome event on the same day as `enddate` - this is done in case the user may have inadvertently truncated follow-up to the outcome date in advance.  
+
+**  *Overlap handling*: Overlap refers to excess "supply" of an earlier event that remains when another event of the same type occurs. Most commonly, the approach in this situation is to either keep the remaining supply and add the new supply to the total (in other words, `sum()` - this approach is sometimes known as "stockpiling"), or to assume the subject either discarded the remainder or finished the supply ahead of schedule, in which case one might assume that the actual supply available is simply that associated with the new event (presumably, the `max()` of the two). However, different types of events might carry different assumptions and/or a custom approach may be needed for some or all events. The `cpgen()` function allows this by way of accepting a named vector as an argument wherein the name(s) identify the event type, and the value identifies the function, which may either be a built-in function or a user-written function. Regardless of the function, it must accept two numeric arguments (one value holds the remainder in the "cabinet", and the other holds the value in the "basket") and return one numeric value.  Examples are shown below. Note that the name "default" is used to mean "all event types not specified".  See further notes in the NOTES section below.
+
+**  *Absorbing states*: These are events that, should they occur, are not reversible - frequently useful for "ever X" types of variables or for delineating the follow-up period from the overall observation period. These events are created by prefixing the event name with "absorb", e.g., "absorb_hipFracture". Alternately, such variables can be created simply by setting the value of `days` to a large number (anything that is at least the remainder of the observation window). Excess time added here will be truncated to the `enddate` as with all event types; however, avoid this latter approach if you are not pre-specifying `enddate` - use the "absorb" prefix instead.
+
+## Use cases:
+
+**  *medication adherence*: Medication adherence (a.k.a., "compliance") is easily calculated from `cpgen()` output.  A simple example is shown below using a simulated data frame. Note the use of the built-in variable `len` as a weight. 
+```{r}
+# make simulated input
+cpin <- cpinsim(npts = 3, seed = 20)
+
+# generate counting process data from simulated input
+cpdata <- cpgen(cpin)
+
+# extract event variable names into a vector
+evars <- sort(unique(cpin$event))
+
+# Note the following is a base R approach - this may be simpler in dplyr, sqldf, or other packages.
+# create a function to calculate mean time exposed to drug[x] (weighted by window length)
+adhere <- function(df, x) { sum(df[[x]] * df$len) / sum(df$len) }
+
+# apply to the drug variable vector. This creates a matrix - convert to data frame 
+# if needed by wrapping this call with as.data.frame():
+sapply(evars, FUN = function(x) { by(cpdata, cpdata$ptid, adhere, x = x) })
+```
+
+**  *time-varying Cox PH model*: Cox proportional hazards and other longitudinal methods in R will directly accept counting process data as input. Example syntax below - note use of `winstart` and `winend` to identify bounds of the time windows, and `ptid` to identify the repeated subject ID.
+```{r, eval = FALSE}
+res <- coxph(Surv(winstart, winend, outcome) ~ predictors, data = outcp, id = ptid)
+```
+
+We can build that out more, creating a simulated dataset from which we can explore the effect of a two-drug interaction, a lab value and a seasonal indicator on an outcome. First, we create a dataset using `cpinsim()`. Note that `fluvax` (an indicator for vaccination) is entered as an absorbing state variable as described above, `AMI` is entered as an outcome, and `CRP` (C-reactive protein) is entered as a lab using the `labvec` parameter. We also set a global start and end date that will apply to all 100 patients being generated here since we just want to follow them all over the same calendar period.  
+```{r}
+cpin <- cpinsim(
+  npts = 100,
+  evec = c(noac = 15, betablock = 30, fluvax = -1, CRP = 10, outcome_AMI = 1),
+  labvec = c(CRP = "num"),
+  glstart = as.Date("2025-09-01"),
+  glend = as.Date("2026-04-30")
+  )
+```
+
+We now add, for each unique person, one extra event to the input created above that is not feasible with the simulated data tool.  This will be an indicator for Northern Hemisphere "winter" starting on 20 December and lasting 90 days.  First we create a de-duplicated data frame of all subjects with their start / end dates and to that add an `is_winter` event and attributes. After that, it simply gets stacked (concatenated) with the rest of the input data; there is no need to sort it prior to running `cpgen()`. 
+```{r}
+# to the input data, add an indicator for winter
+winter <- cpin[!duplicated(cpin$ptid), c("ptid", "startdate", "enddate")]
+winter$event <- "is_winter"
+winter$edate <- as.Date("2025-12-20")
+winter$days <- 90
+winter$labval <- NA
+
+# add the above events (one per ptid) to the original file
+# note it does not matter these are out of order
+cpin <- rbind(cpin, winter)
+rownames(cpin) <- NULL
+
+# create counting process
+cpout <- cpgen(cpin)
+
+# only keep people who had one or more CRP tests
+anycrp <- unique(cpout[!is.na(cpout$CRP.value), "ptid"]) # all people with at least one
+cpout <- cpout[cpout$ptid %in% anycrp, ]  # all records for those people
+
+# create a binary indicator for high CRP
+# assume periods of time without recent testing were normal (big assumption)
+cpout$high_CRP <- (cpout$CRP.value > 3) * 1
+cpout[is.na(CRP.value), "high_CRP"] <- 0  # replace NA with 0
+```
+
+Run a simple Cox model for the outcome AMI with time-varying exposure (meds, flu vax, winter indicator) and labs - influenza is a known risk factor for AMI (as is winter in some climates), so the model will test the (rather derivative) hypothesis that flu vaccination is protective against AMI. Also add an interaction term for concomitant exposure to NOACs and beta-blockers as protective factors. Evaluation of co-exposure is a task made trivial by this data structure.  NOTE: since these are randomly generated data, any apparent effect seen here is random. To run the model, install / load the necessary survival library; here, just showing syntax.
+
+```{r, eval = FALSE}
+# syntax only - requires survival package
+library(survival)
+res <- coxph(Surv(winstart, winend, outcome_AMI) ~ 
+   fluvax + is_winter + noac * betablock + high_CRP, data = outcp, id = ptid)
+```
+
+**  *Sankey diagrams*: Relatively low complexity longitudinal data may lend itself to representation as a Sankey diagram, a plot that illustrates inflow and outflow from groups ("nodes") over time. Here, we will demonstrate a basic example in which we take "snapshots" of exposure to 5 drugs at established intervals of the observation period. Note that this approach may oversimplify some exposure patterns, especially those with many short-persistence events such as acute hospital stays, one-time fill medications like antibiotics, etc., because here we are only capturing exposure that happens to be ongoing at the "snapshot" dates. First, we will create a simulated input data frame with 5 drugs with varying persistence and probabilities and set everyone's start day to zero.
+
+```{r}
+cpin <- cpinsim(
+  npts = 100,
+  evec = c(noac = 15, betablock = 30, statin = 30, aceI = 30, h2block = 15),
+  probs = c(noac = 0.65, betablock = 0.4, statin = 0.7, aceI = 0.8, h2block = 0.3),
+  glstart = 0
+  )
+```
+
+To the above, we'll add single-day "snapshot" events every 30 days - note, however, that the intervals do not need to be symmetric.
+
+```{r}
+ptlist <- cpin[!duplicated(cpin$ptid), c("ptid", "startdate", "enddate")]
+
+maxend <- max(ptlist$enddate)
+s <- seq(0, maxend, by = 30)
+snaps <- data.frame(event = rep("snap", length(s)), edate = s, days = rep(1, length(s)))
+snaps <- merge(ptlist, snaps)
+snaps <- snaps[order(snaps$ptid, snaps$edate), ]
+rownames(snaps) <- NULL
+
+# add the snapshot events to the drug events
+cpin <- rbind(cpin, snaps)
+
+# create the counting process data, limit to snapshot days, and show the first few records
+cpout <- cpgen(cpin)
+
+# extract rows from the resulting data where snap == 1
+cpout <- cpout[cpout$snap == 1, ]
+
+knitr::kable(head(cpout, 10), caption = "Input for Sankey - first 10 rows: step #1")
+```
+
+Now we can start building the source-target relationships required for the Sankey input. To do this, we first concatenate the names of drugs that are currently "on" (i.e., equal to `1`) into a timepoint-specific, delimited string for each patient.
+
+```{r}
+# within patient, add a row number
+ptcounts <- rle(cpout$ptid)$lengths
+cpout$recnum <- unlist(lapply(ptcounts, seq_len))
+
+# identify event variables (here, the five drug event types)
+
+# create the "source" variable (exposure combination by timepoint)
+evars <- names(cpout)[!grepl("^ptid$|^start$|^end$|^winstart$|^winend$|^len$|^snap$|^labval$|^recnum$", names(cpout))]
+cpout$source <- apply(cpout[evars], 1, function(x) paste(names(x)[x == 1], collapse = ":"))
+cpout$source <- paste(cpout$source, cpout$recnum, sep = ":")
+
+# keep only required columns
+cpout <- cpout[c("recnum", "ptid", "winstart", "source")]
+
+# create the "target" variable (exposure in next timepoint, if any, for the current patient)
+cpout$target <- c(cpout$source[-1], NA)
+nxt <- c(cpout$recnum[-1], NA)
+cpout$target[nxt == 0 | is.na(nxt)] <- NA
+
+# the above is still one row per patient, per timepoint...
+
+# collapse by recnum and generate counts of each unique set of source->target relationships - this structure can be directly passed to the R package networkD3.
+
+# UPDATE: processing of output into source-target relationships has become the work of a new function (not yet uploaded to this repo) - this tool accepts counting process input and generates output appropriate for the networkD3 and sankeyD3 R packages (available through CRAN and Github, respectively). More to come soon (last update, May 2026).
+
+```
+
+
