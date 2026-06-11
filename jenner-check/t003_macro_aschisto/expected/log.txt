@@ -1,0 +1,78 @@
+Jenner 0.1.0 (Unlicensed - limited to 100 observations)
+Get a license at https://jenneranalytics.com/license
+
+NOTE: Option OBS changed to 100.
+NOTE: DATA los_sample
+
+
+NOTE: Wrote los_sample (80 rows, 2 columns).
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA _null_
+
+
+NOTE: Wrote _null_ (0 rows, 0 columns).
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: DATA _null_
+
+
+NOTE: Wrote _null_ (0 rows, 0 columns).
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC FORMAT library=WORK
+
+NOTE: FORMAT fmpufmt defined (9 ranges).
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+NOTE: DATA _INDS
+
+
+NOTE: Read 80 rows from los_sample.
+NOTE: Wrote _INDS (80 rows, 2 columns).
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Macro variable VEXISTS = 1
+NOTE: PROC SQL statement used.
+NOTE: PROC SQL 
+
+NOTE: Macro variable VFMT0 = 
+NOTE: PROC SQL statement used.
+NOTE: PROC SQL 
+
+NOTE: Macro variable ISCHAR = 0
+NOTE: PROC SQL statement used.
+NOTE: DATA _INDS
+
+
+NOTE: Read 80 rows from _INDS.
+NOTE: Wrote _INDS (80 rows, 2 columns).
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: PROC SQL 
+
+NOTE: Macro variable ANYNONINT = 0
+NOTE: PROC SQL statement used.
+NOTE: PROC MEANS
+NOTE: Output dataset stats has 1 observations and 11 variables.
+NOTE: PROC MEANS statement used.
+NOTE: DATA stats
+
+
+NOTE: Read 1 rows from stats.
+NOTE: Wrote stats (1 rows, 10 columns).
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+NOTE: Option TITLE changed to distribution for los in dataset los_sample.
+NOTE: PROC PRINT data=stats
+
+NOTE: PROC PRINT completed: 1 observations printed, 10 variables

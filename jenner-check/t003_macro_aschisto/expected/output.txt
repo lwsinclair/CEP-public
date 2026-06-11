@@ -1,0 +1,7 @@
+                                       distribution for los in dataset los_sample                                       
+
+
+ N  MISS  MIN  P1  P5   MEAN   MED    P95  P99  MAX
+--  ----  ---  --  --  -----  ----  -----  ---  ---
+80     0    1   1   2  14.35  14.5  28.95   32   32
+

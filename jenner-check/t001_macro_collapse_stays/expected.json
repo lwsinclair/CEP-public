@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-06-11T19:05:53Z",
+  "_captured_run_id": "r_019eb81303907dd3a4f8fdd9130da106",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: DATA teststays",
+    "NOTE: PROC SORT data=collapsed_stays",
+    "NOTE: PROC PRINT data=collapsed_stays"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

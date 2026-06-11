@@ -1,0 +1,8 @@
+{
+  "bundle": "t001_macro_collapse_stays",
+  "source_file": "SAS/collapse_stays.sas",
+  "source_blob_sha": "d0859e4f5f5b724673e85c183140db50be7b7092",
+  "source_commit": "02e0125130d728f05d7b80015022b36384543a43",
+  "tier": "real_data",
+  "notes": "collapse_stays macro + the author's example call from the bottom of the file, uncommented. rename_vars set to 0 (the documented default) instead of the example's 1. Output verified: 6 overlapping/adjacent stays collapse to 2 contiguous windows (05Feb-21Feb, 22Feb-26Feb)."
+}

@@ -1,0 +1,8 @@
+{
+  "bundle": "t003_macro_aschisto",
+  "source_file": "SAS/ascii_histo.sas",
+  "source_blob_sha": "fb716d250c3fbf5cb4711cdd6e4324418ee3e15b",
+  "source_commit": "02e0125130d728f05d7b80015022b36384543a43",
+  "tier": "real_data",
+  "notes": "aschisto macro in distonly=1 mode over a deterministic 80-row length-of-stay sample (no RNG). Distribution summary verified by hand: N=80, MAX=32 matches the mod-arithmetic generator."
+}

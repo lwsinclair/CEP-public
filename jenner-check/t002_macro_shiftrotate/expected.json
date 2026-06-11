@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-06-11T19:05:53Z",
+  "_captured_run_id": "r_019eb8130dba7e73bdf5c93379b31da3",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: DATA VTshape",
+    "NOTE: PROC SORT data=VTshape",
+    "NOTE: PROC PRINT data=SR"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

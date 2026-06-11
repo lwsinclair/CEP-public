@@ -1,0 +1,29 @@
+count(*)
+--------
+       0
+count(*)
+--------
+       6
+count(*)
+--------
+       2
+                                                        original                                                        
+
+
+  Obs  FAKEID  ADMITDATE  DISCHDATE
+-----  ------  ---------  ---------
+    1     101  05FEB2021  09FEB2021
+    2     101  05FEB2021  06FEB2021
+    3     101  08FEB2021  09FEB2021
+    4     101  07FEB2021  15FEB2021
+    5     101  15FEB2021  21FEB2021
+    6     101  22FEB2021  26FEB2021
+
+                                                       collapsed                                                        
+
+
+  Obs  FAKEID     ADMIT2     DISCH2
+-----  ------  ---------  ---------
+    1     101  05FEB2021  21FEB2021
+    2     101  22FEB2021  26FEB2021
+

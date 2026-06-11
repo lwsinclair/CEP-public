@@ -1,0 +1,8 @@
+{
+  "bundle": "t002_macro_shiftrotate",
+  "source_file": "SAS/shiftrotate.sas",
+  "source_blob_sha": "56d2e269127dbeb92ef7301e722d3c0c856c71f0",
+  "source_commit": "02e0125130d728f05d7b80015022b36384543a43",
+  "tier": "real_data",
+  "notes": "shiftrotate macro + the VTshape polygon from the author's example call (rotate 5deg, scale 0.95, shift +20/+20), called directly instead of through the %animate wrapper. Transformed vertex coordinates hand-verified against the rotation/scale/shift math (e.g. (3,3) -> (23.96596,22.90319))."
+}
